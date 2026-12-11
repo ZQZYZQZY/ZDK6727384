@@ -87,8 +87,9 @@
     @keyframes cursor { to { border-left-color: transparent; } }
 
     @media (max-width: 640px) {
-      .code { top: 28px; left: 22px; width: 250px; font-size: 10px; }
-      .code-title { font-size: 12px; }
+      .code { top: 24px; left: 16px; width: 220px; font-size: 9px; line-height: 1.8; }
+      .code-title { min-width: 100px; margin-bottom: 8px; font-size: 11px; }
+      .number { width: 20px; }
     }
   </style>
 </head>
@@ -147,8 +148,13 @@
           float tilt = 0.18;
           float py = point.y * cos(tilt) - rz * sin(tilt);
           float perspective = 1.0 / (1.0 + rz * 0.17);
-          float screenX = (rx * 1.2 + 0.14 * u_aspect) * perspective / u_aspect;
-          float screenY = -0.61 + py * 1.16 * perspective;
+          float portrait = 1.0 - smoothstep(0.72, 1.12, u_aspect);
+          float horizontalScale = mix(1.2, 0.5, portrait);
+          float horizontalOffset = mix(0.14, 0.4, portrait);
+          float floorLevel = mix(-0.61, -0.82, portrait);
+          float treeHeight = mix(1.16, 0.92, portrait);
+          float screenX = (rx * horizontalScale + horizontalOffset * u_aspect) * perspective / u_aspect;
+          float screenY = floorLevel + py * treeHeight * perspective;
           gl_Position = vec4(screenX, screenY, 0.0, 1.0);
           float twinkle = 0.74 + 0.26 * sin(u_time * a_speed + a_phase);
           gl_PointSize = max(1.0, a_size * perspective * (0.86 + twinkle * 0.22));
@@ -331,8 +337,9 @@
 
       function drawGift(time) {
         overlay.clearRect(0, 0, width, height);
-        const centerX = width * .57;
-        const floorY = height * .805;
+        const portrait = width / height < 1.12;
+        const centerX = width * (portrait ? .70 : .57);
+        const floorY = height * (portrait ? .91 : .805);
         const glowRadius = Math.min(width, height) * .15;
         const haze = overlay.createRadialGradient(centerX, floorY, 0, centerX, floorY, glowRadius);
         haze.addColorStop(0, "rgba(255, 218, 247, .30)");
