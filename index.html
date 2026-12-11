@@ -230,7 +230,8 @@
       }
 
       function makeParticles() {
-        const treeCount = 90000;
+        const isPortrait = window.innerWidth / window.innerHeight < 1.12;
+        const treeCount = isPortrait ? 26000 : 90000;
         const tiers = 9;
         for (let i = 0; i < treeCount; i++) {
           const y = Math.random() * 1.18;
@@ -247,35 +248,37 @@
           addParticle(
             [Math.cos(angle) * radial, y, Math.sin(angle) * radial],
             color,
-            random(1.3, 3.8),
-            random(.68, 1.0),
+            random(isPortrait ? .85 : 1.3, isPortrait ? 2.4 : 3.8),
+            random(isPortrait ? .32 : .68, isPortrait ? .62 : 1.0),
             [random(-1.1, 1.1), random(-.22, 1.7), random(-1.0, 1.0)]
           );
         }
 
-        for (let i = 0; i < 2800; i++) {
-          const t = i / 2799;
+        const garlandCount = isPortrait ? 1300 : 2800;
+        for (let i = 0; i < garlandCount; i++) {
+          const t = i / (garlandCount - 1);
           const angle = t * Math.PI * 2 * 3.5;
           const radius = .035 + Math.pow(1 - t, .84) * .53;
           const shimmer = i % 9 === 0;
           addParticle(
             [Math.cos(angle) * radius, t * 1.18, Math.sin(angle) * radius],
             shimmer ? colors[3] : colors[1],
-            shimmer ? random(3.0, 5.0) : random(1.2, 2.0),
-            shimmer ? 1.0 : .62,
+            shimmer ? random(isPortrait ? 2.1 : 3.0, isPortrait ? 3.3 : 5.0) : random(isPortrait ? .75 : 1.2, isPortrait ? 1.25 : 2.0),
+            shimmer ? (isPortrait ? .72 : 1.0) : (isPortrait ? .36 : .62),
             [random(-.8, .8), random(.1, 1.5), random(-.8, .8)]
           );
         }
 
-        for (let i = 0; i < 4200; i++) {
+        const groundCount = isPortrait ? 700 : 4200;
+        for (let i = 0; i < groundCount; i++) {
           const angle = random(0, Math.PI * 2);
           const radius = Math.sqrt(Math.random()) * 1.25;
           const color = i % 5 === 0 ? colors[3] : colors[2];
           addParticle(
             [Math.cos(angle) * radius, 0, Math.sin(angle) * radius],
             color,
-            random(1.2, 2.8),
-            random(.42, .88),
+            random(isPortrait ? .75 : 1.2, isPortrait ? 1.7 : 2.8),
+            random(isPortrait ? .18 : .42, isPortrait ? .48 : .88),
             [Math.cos(angle) * radius * 1.4, random(-.2, .8), Math.sin(angle) * radius * 1.4]
           );
         }
