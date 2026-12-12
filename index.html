@@ -299,8 +299,13 @@
         varying vec4 v_color;
 
         void main() {
-          float p = u_progress * u_progress * (3.0 - 2.0 * u_progress);
-          vec3 point = mix(a_origin, a_target, p);
+          vec3 cloud = vec3(a_origin.x * 0.82, 0.15 + (a_origin.y - 0.6) * 0.07, a_origin.z * 0.2);
+          float cloudProgress = smoothstep(0.0, 0.5, u_progress);
+          float treeProgress = smoothstep(0.5, 1.0, u_progress);
+          vec3 point = u_progress < 0.5
+            ? mix(a_origin, cloud, cloudProgress)
+            : mix(cloud, a_target, treeProgress);
+          float cloudGlow = 1.0 - smoothstep(0.04, 0.22, abs(u_progress - 0.5));
           float c = cos(u_rotation);
           float s = sin(u_rotation);
           float rx = point.x * c - point.z * s;
@@ -317,8 +322,9 @@
           float screenY = floorLevel + py * treeHeight * perspective;
           gl_Position = vec4(screenX, screenY, 0.0, 1.0);
           float twinkle = 0.74 + 0.26 * sin(u_time * a_speed + a_phase);
-          gl_PointSize = max(1.0, a_size * perspective * (0.86 + twinkle * 0.22));
-          v_color = vec4(a_color.rgb, a_color.a * twinkle);
+          gl_PointSize = max(1.0, a_size * perspective * (0.86 + twinkle * 0.22 + cloudGlow * 0.5));
+          vec3 color = mix(a_color.rgb, vec3(1.0, 0.58, 0.84), cloudGlow * 0.38);
+          v_color = vec4(color, min(1.0, a_color.a * twinkle * (1.0 + cloudGlow * 0.5)));
         }
       `;
 
@@ -519,8 +525,10 @@
         const centerX = width * (portrait ? .70 : .57);
         const floorY = height * (portrait ? .91 : .805);
 
-        const progress = Math.min(1, time / 3.3);
-        const gather = progress * progress * (3 - 2 * progress);
+        const progress = Math.min(1, time / 8);
+        const cloudProgress = Math.max(0, Math.min(1, progress / .5));
+        const treeProgress = Math.max(0, Math.min(1, (progress - .5) / .5));
+        const ease = value => value * value * (3 - 2 * value);
         const rotation = Math.sin(time * .14) * .06 + time * .045;
         const cos = Math.cos(rotation);
         const sin = Math.sin(rotation);
@@ -536,9 +544,19 @@
         const treeHeightNdc = .92 + (1.16 - .92) * portraitMix;
 
         for (const ornament of decorations) {
-          const x = ornament.origin[0] + (ornament.target[0] - ornament.origin[0]) * gather;
-          const y = ornament.origin[1] + (ornament.target[1] - ornament.origin[1]) * gather;
-          const z = ornament.origin[2] + (ornament.target[2] - ornament.origin[2]) * gather;
+          const cloud = [
+            ornament.origin[0] * .82,
+            .15 + (ornament.origin[1] - .6) * .07,
+            ornament.origin[2] * .2
+          ];
+          const firstBlend = ease(cloudProgress);
+          const secondBlend = ease(treeProgress);
+          const from = progress < .5 ? ornament.origin : cloud;
+          const to = progress < .5 ? cloud : ornament.target;
+          const blendAmount = progress < .5 ? firstBlend : secondBlend;
+          const x = from[0] + (to[0] - from[0]) * blendAmount;
+          const y = from[1] + (to[1] - from[1]) * blendAmount;
+          const z = from[2] + (to[2] - from[2]) * blendAmount;
           const rx = x * cos - z * sin;
           const rz = x * sin + z * cos;
           const py = y * cosTilt - rz * sinTilt;
@@ -547,10 +565,10 @@
           const screenY = floorLevel + py * treeHeightNdc * perspective;
           const px = (screenX + 1) * width / 2;
           const pyScreen = (1 - screenY) * height / 2;
-          const size = ornament.radius * perspective;
+          const size = ornament.radius * perspective * (.5 + ease(treeProgress) * .5);
 
           overlay.save();
-          overlay.globalAlpha = .35 + gather * .65;
+          overlay.globalAlpha = .12 + ease(treeProgress) * .88;
           overlay.shadowColor = ornament.color;
           overlay.shadowBlur = 12;
           const shine = overlay.createRadialGradient(
@@ -575,6 +593,7 @@
 
         const topY = floorY - treeHeight;
         overlay.save();
+        overlay.globalAlpha = ease(treeProgress);
         overlay.translate(centerX, topY);
         overlay.rotate(time * .08);
         overlay.shadowColor = "#fff4bd";
@@ -625,7 +644,7 @@
         const time = (now - started) / 1000;
         gl.clear(gl.COLOR_BUFFER_BIT);
         gl.uniform1f(locations.time, time);
-        gl.uniform1f(locations.progress, Math.min(1, time / 3.3));
+        gl.uniform1f(locations.progress, Math.min(1, time / 8));
         gl.uniform1f(locations.rotation, Math.sin(time * .14) * .06 + time * .045);
         gl.uniform1f(locations.aspect, width / height);
         gl.drawArrays(gl.POINTS, 0, vertices.length / 13);
