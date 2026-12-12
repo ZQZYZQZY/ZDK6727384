@@ -145,6 +145,25 @@
       pointer-events: auto;
     }
 
+    .music-toggle {
+      margin-top: 18px;
+      padding: 8px 14px;
+      border: 1px solid rgba(255, 220, 246, .24);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .055);
+      color: rgba(255, 245, 252, .82);
+      font: 12px/1.2 "Segoe UI", "Microsoft YaHei", sans-serif;
+      letter-spacing: .08em;
+      cursor: pointer;
+      pointer-events: auto;
+    }
+
+    .music-toggle.playing {
+      color: #fff;
+      border-color: rgba(255, 220, 246, .5);
+      box-shadow: 0 0 20px rgba(246, 174, 229, .12);
+    }
+
     .spark {
       position: absolute;
       z-index: 10001;
@@ -222,6 +241,7 @@
       <button class="wish-close" type="button" aria-label="关闭祝福">×</button>
       <div class="wish-eyebrow">Merry Christmas</div>
       <div class="wish-text">愿星光落在你身上，<br>温柔与好运陪你跨年。</div>
+      <button class="music-toggle playing" type="button" aria-label="暂停圣诞音乐">♫ 圣诞音乐</button>
     </div>
   </div>
   <div class="code" aria-hidden="true">
@@ -516,6 +536,11 @@
       const wishes = document.getElementById("wishes");
       const wishText = wishes.querySelector(".wish-text");
       const wishClose = wishes.querySelector(".wish-close");
+      const musicToggle = wishes.querySelector(".music-toggle");
+      let audioContext = null;
+      let musicTimer = null;
+      let musicPlaying = false;
+      let scheduledNodes = [];
       const messages = [
         "愿星光落在你身上，<br>温柔与好运陪你跨年。",
         "圣诞的雪落满世界，<br>愿你的每一天都有暖意。",
@@ -527,6 +552,73 @@
         "圣诞快乐！<br>新的一岁，万事皆可期待。"
       ];
       let wishIndex = 0;
+
+      function stopMusic() {
+        if (musicTimer) {
+          clearInterval(musicTimer);
+          musicTimer = null;
+        }
+        for (const node of scheduledNodes) {
+          try { node.stop(); } catch (_) {}
+        }
+        scheduledNodes = [];
+        musicPlaying = false;
+        musicToggle.classList.remove("playing");
+        musicToggle.textContent = "♫ 播放圣诞音乐";
+        musicToggle.setAttribute("aria-label", "播放圣诞音乐");
+      }
+
+      function playTone(frequency, when, duration) {
+        if (!audioContext) return;
+        const oscillator = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        oscillator.type = "triangle";
+        oscillator.frequency.setValueAtTime(frequency, when);
+        gain.gain.setValueAtTime(0.0001, when);
+        gain.gain.exponentialRampToValueAtTime(.075, when + .025);
+        gain.gain.exponentialRampToValueAtTime(.0001, when + duration);
+        oscillator.connect(gain);
+        gain.connect(audioContext.destination);
+        oscillator.start(when);
+        oscillator.stop(when + duration + .05);
+        scheduledNodes.push(oscillator);
+      }
+
+      function playJingleBells() {
+        if (!audioContext) {
+          audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioContext.state === "suspended") audioContext.resume();
+
+        const frequencies = {
+          C4:261.63, D4:293.66, E4:329.63, F4:349.23,
+          G4:392.00, A4:440.00
+        };
+        const melody = [
+          ["E4",.25],["E4",.25],["E4",.5],
+          ["E4",.25],["E4",.25],["E4",.5],
+          ["E4",.25],["G4",.25],["C4",.25],["D4",.25],["E4",1],
+          ["F4",.25],["F4",.25],["F4",.25],["F4",.25],
+          ["F4",.25],["E4",.25],["E4",.25],["E4",.25],
+          ["E4",.25],["D4",.25],["D4",.25],["E4",.25],["D4",.5],["G4",.5]
+        ];
+        let cursor = audioContext.currentTime + .08;
+        for (const [note, beats] of melody) {
+          const duration = beats * .36;
+          playTone(frequencies[note], cursor, duration * .88);
+          cursor += beats * .36;
+        }
+      }
+
+      function startMusic() {
+        stopMusic();
+        musicPlaying = true;
+        musicToggle.classList.add("playing");
+        musicToggle.textContent = "♫ 暂停圣诞音乐";
+        musicToggle.setAttribute("aria-label", "暂停圣诞音乐");
+        playJingleBells();
+        musicTimer = setInterval(playJingleBells, 17000);
+      }
 
       function updateGiftPosition() {
         const portrait = innerWidth / innerHeight < 1.12;
@@ -558,15 +650,30 @@
         wishText.innerHTML = messages[wishIndex];
         wishIndex = (wishIndex + 1) % messages.length;
         wishes.classList.add("open");
+        startMusic();
         wishClose.focus();
       });
 
-      wishClose.addEventListener("click", () => wishes.classList.remove("open"));
+      musicToggle.addEventListener("click", () => {
+        if (musicPlaying) stopMusic();
+        else startMusic();
+      });
+
+      wishClose.addEventListener("click", () => {
+        stopMusic();
+        wishes.classList.remove("open");
+      });
       wishes.addEventListener("click", event => {
-        if (event.target === wishes) wishes.classList.remove("open");
+        if (event.target === wishes) {
+          stopMusic();
+          wishes.classList.remove("open");
+        }
       });
       window.addEventListener("keydown", event => {
-        if (event.key === "Escape") wishes.classList.remove("open");
+        if (event.key === "Escape") {
+          stopMusic();
+          wishes.classList.remove("open");
+        }
       });
       window.addEventListener("resize", updateGiftPosition, { passive: true });
       updateGiftPosition();
