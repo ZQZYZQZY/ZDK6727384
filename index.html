@@ -372,6 +372,7 @@
       };
 
       const vertices = [];
+      const decorations = [];
       const random = (min, max) => min + Math.random() * (max - min);
       const colors = [
         [1.0, .88, .98],
@@ -454,6 +455,20 @@
             [random(-.4, .4), random(.8, 1.8), random(-.4, .4)]
           );
         }
+
+        for (let i = 0; i < 24; i++) {
+          const level = Math.floor(i / 3);
+          const t = .16 + level * .105 + random(-.018, .018);
+          const angle = (i % 3) * Math.PI * 2 / 3 + level * .37 + random(-.12, .12);
+          const silhouette = Math.pow(1 - t, .84);
+          const radius = (.028 + silhouette * (.32 + .11 * Math.sin(level * Math.PI / 2))) * random(.67, .9);
+          decorations.push({
+            target: [Math.cos(angle) * radius, t * 1.18, Math.sin(angle) * radius],
+            origin: [random(-1.1, 1.1), random(-.22, 1.7), random(-1, 1)],
+            color: ["#ffe4a0", "#f7b7da", "#e7d5ff", "#fff4d1"][i % 4],
+            radius: random(3, 5)
+          });
+        }
       }
 
       makeParticles();
@@ -504,30 +519,59 @@
         const centerX = width * (portrait ? .70 : .57);
         const floorY = height * (portrait ? .91 : .805);
 
-        const treeHeight = height * (portrait ? .58 : .62);
-        const treeRadius = height * (portrait ? .16 : .23);
-        for (let i = 0; i < 20; i++) {
-          const t = .16 + (i / 19) * .72;
-          const level = 1 - t;
-          const ring = treeRadius * level;
-          const angle = i * 2.399 + time * .075;
-          const x = centerX + Math.cos(angle) * ring;
-          const y = floorY - t * treeHeight;
-          const depth = Math.sin(angle);
-          const ballRadius = (portrait ? 3.2 : 4.8) * (0.72 + (depth + 1) * .18);
-          const palette = i % 5;
+        const progress = Math.min(1, time / 3.3);
+        const gather = progress * progress * (3 - 2 * progress);
+        const rotation = Math.sin(time * .14) * .06 + time * .045;
+        const cos = Math.cos(rotation);
+        const sin = Math.sin(rotation);
+        const tilt = .18;
+        const cosTilt = Math.cos(tilt);
+        const sinTilt = Math.sin(tilt);
+        const aspect = width / height;
+        const blend = Math.max(0, Math.min(1, (aspect - .72) / (1.12 - .72)));
+        const portraitMix = blend * blend * (3 - 2 * blend);
+        const horizontalScale = .5 + (1.2 - .5) * portraitMix;
+        const horizontalOffset = .4 + (.14 - .4) * portraitMix;
+        const floorLevel = -.82 + (-.61 + .82) * portraitMix;
+        const treeHeightNdc = .92 + (1.16 - .92) * portraitMix;
+
+        for (const ornament of decorations) {
+          const x = ornament.origin[0] + (ornament.target[0] - ornament.origin[0]) * gather;
+          const y = ornament.origin[1] + (ornament.target[1] - ornament.origin[1]) * gather;
+          const z = ornament.origin[2] + (ornament.target[2] - ornament.origin[2]) * gather;
+          const rx = x * cos - z * sin;
+          const rz = x * sin + z * cos;
+          const py = y * cosTilt - rz * sinTilt;
+          const perspective = 1 / (1 + rz * .17);
+          const screenX = (rx * horizontalScale + horizontalOffset * aspect) * perspective / aspect;
+          const screenY = floorLevel + py * treeHeightNdc * perspective;
+          const px = (screenX + 1) * width / 2;
+          const pyScreen = (1 - screenY) * height / 2;
+          const size = ornament.radius * perspective;
+
           overlay.save();
-          overlay.shadowColor = palette === 1 ? "#ffd88a" : palette === 2 ? "#f4b4d8" : "#e9d7ff";
+          overlay.globalAlpha = .35 + gather * .65;
+          overlay.shadowColor = ornament.color;
           overlay.shadowBlur = 12;
-          overlay.fillStyle = palette === 1 ? "#ffe5a1" : palette === 2 ? "#f2abcD" : palette === 3 ? "#f5efff" : "#ba9bcf";
+          const shine = overlay.createRadialGradient(
+            px - size * .32, pyScreen - size * .35, .3,
+            px, pyScreen, size
+          );
+          shine.addColorStop(0, "#ffffff");
+          shine.addColorStop(.24, ornament.color);
+          shine.addColorStop(1, "rgba(133, 95, 155, .96)");
+          overlay.fillStyle = shine;
           overlay.beginPath();
-          overlay.arc(x, y, ballRadius, 0, Math.PI * 2);
+          overlay.arc(px, pyScreen, size, 0, Math.PI * 2);
           overlay.fill();
-          overlay.strokeStyle = "rgba(255, 247, 220, .82)";
-          overlay.lineWidth = 1;
+          overlay.strokeStyle = "rgba(255, 247, 220, .88)";
+          overlay.lineWidth = .8;
           overlay.stroke();
           overlay.restore();
         }
+
+        const treeHeight = height * (portrait ? .58 : .62);
+        const treeRadius = height * (portrait ? .16 : .23);
 
         const topY = floorY - treeHeight;
         overlay.save();
