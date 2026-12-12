@@ -241,7 +241,7 @@
       <button class="wish-close" type="button" aria-label="关闭祝福">×</button>
       <div class="wish-eyebrow">Merry Christmas</div>
       <div class="wish-text">愿星光落在你身上，<br>温柔与好运陪你跨年。</div>
-      <button class="music-toggle playing" type="button" aria-label="暂停圣诞音乐">♫ 圣诞音乐</button>
+      <button class="music-toggle playing" type="button" aria-label="暂停平安夜音乐">♫ 平安夜</button>
     </div>
   </div>
   <div class="code" aria-hidden="true">
@@ -610,8 +610,8 @@
         scheduledNodes = [];
         musicPlaying = false;
         musicToggle.classList.remove("playing");
-        musicToggle.textContent = "♫ 播放圣诞音乐";
-        musicToggle.setAttribute("aria-label", "播放圣诞音乐");
+        musicToggle.textContent = "♫ 播放平安夜";
+        musicToggle.setAttribute("aria-label", "播放平安夜音乐");
       }
 
       function playTone(frequency, when, duration) {
@@ -630,29 +630,35 @@
         scheduledNodes.push(oscillator);
       }
 
-      function playJingleBells() {
+      function playSilentNight() {
         if (!audioContext) {
           audioContext = new (window.AudioContext || window.webkitAudioContext)();
         }
         if (audioContext.state === "suspended") audioContext.resume();
 
         const frequencies = {
-          C4:261.63, D4:293.66, E4:329.63, F4:349.23,
-          G4:392.00, A4:440.00
+         C4:261.63, D4:293.66, E4:329.63, F4:349.23,
+         G4:392.00, A4:440.00, B4:493.88, C5:523.25,
+         D5:587.33, E5:659.25, F5:698.46
         };
         const melody = [
-          ["E4",.25],["E4",.25],["E4",.5],
-          ["E4",.25],["E4",.25],["E4",.5],
-          ["E4",.25],["G4",.25],["C4",.25],["D4",.25],["E4",1],
-          ["F4",.25],["F4",.25],["F4",.25],["F4",.25],
-          ["F4",.25],["E4",.25],["E4",.25],["E4",.25],
-          ["E4",.25],["D4",.25],["D4",.25],["E4",.25],["D4",.5],["G4",.5]
+         ["G4",1],["A4",.5],["G4",.5],["E4",2],
+         ["G4",1],["A4",.5],["G4",.5],["E4",2],
+         ["D5",1],["D5",1],["B4",2],
+         ["C5",1],["C5",1],["G4",2],
+         ["A4",1],["A4",1],["C5",.5],["B4",.5],["A4",1],["G4",1],
+         ["A4",.5],["G4",.5],["E4",2],
+         ["A4",1],["A4",1],["C5",.5],["B4",.5],["A4",1],["G4",1],
+         ["A4",.5],["G4",.5],["E4",2],
+         ["D5",1],["D5",1],["F5",.5],["D5",.5],["B4",2],
+         ["C5",1],["E5",1],["C5",1],["G4",2],
+         ["E4",1],["G4",1],["F4",.5],["D4",.5],["C4",2]
         ];
         let cursor = audioContext.currentTime + .08;
         for (const [note, beats] of melody) {
-          const duration = beats * .36;
-          playTone(frequencies[note], cursor, duration * .88);
-          cursor += beats * .36;
+         const duration = beats * .52;
+         playTone(frequencies[note], cursor, duration * .92);
+         cursor += beats * .52;
         }
       }
 
@@ -660,10 +666,10 @@
         stopMusic();
         musicPlaying = true;
         musicToggle.classList.add("playing");
-        musicToggle.textContent = "♫ 暂停圣诞音乐";
-        musicToggle.setAttribute("aria-label", "暂停圣诞音乐");
-        playJingleBells();
-        musicTimer = setInterval(playJingleBells, 17000);
+        musicToggle.textContent = "♫ 暂停平安夜";
+        musicToggle.setAttribute("aria-label", "暂停平安夜音乐");
+        playSilentNight();
+        musicTimer = setInterval(playSilentNight, 31000);
       }
 
       function updateGiftPosition() {
