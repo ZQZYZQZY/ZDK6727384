@@ -48,6 +48,120 @@
     #scene { z-index: 1; }
     #ornaments { z-index: 2; pointer-events: none; }
 
+    #gift-trigger {
+      position: fixed;
+      z-index: 9000;
+      width: 92px;
+      height: 70px;
+      left: 57%;
+      top: 78%;
+      transform: translate(-50%, -50%);
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      cursor: pointer;
+      opacity: 0;
+    }
+
+    #gift-trigger:focus-visible {
+      outline: 2px solid rgba(255, 219, 247, .9);
+      outline-offset: 6px;
+    }
+
+    #wishes {
+      position: fixed;
+      z-index: 10000;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      pointer-events: none;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity .55s ease, visibility .55s ease;
+    }
+
+    #wishes.open {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .wish-card {
+      position: relative;
+      width: min(520px, calc(100vw - 40px));
+      min-height: 230px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      border: 1px solid rgba(255, 215, 246, .32);
+      border-radius: 24px;
+      background:
+        radial-gradient(circle at 50% 20%, rgba(255, 230, 248, .14), transparent 38%),
+        linear-gradient(145deg, rgba(20, 12, 30, .94), rgba(8, 7, 16, .96));
+      box-shadow: 0 24px 80px rgba(0, 0, 0, .55), 0 0 60px rgba(225, 160, 224, .12);
+      backdrop-filter: blur(12px);
+      transform: scale(.72) translateY(25px);
+      transition: transform .65s cubic-bezier(.2, .85, .25, 1);
+    }
+
+    #wishes.open .wish-card {
+      transform: scale(1) translateY(0);
+    }
+
+    .wish-eyebrow {
+      margin-bottom: 14px;
+      color: rgba(255, 220, 245, .66);
+      font-size: 12px;
+      letter-spacing: .28em;
+      text-transform: uppercase;
+    }
+
+    .wish-text {
+      max-width: 440px;
+      padding: 0 28px;
+      color: #fff5fd;
+      font-size: clamp(20px, 5vw, 34px);
+      font-weight: 600;
+      line-height: 1.42;
+      text-align: center;
+      text-shadow: 0 0 24px rgba(255, 179, 236, .38);
+    }
+
+    .wish-close {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 34px;
+      height: 34px;
+      border: 1px solid rgba(255, 220, 246, .18);
+      border-radius: 50%;
+      background: rgba(255, 255, 255, .04);
+      color: rgba(255, 245, 252, .8);
+      font-size: 20px;
+      line-height: 1;
+      cursor: pointer;
+      pointer-events: auto;
+    }
+
+    .spark {
+      position: absolute;
+      z-index: 10001;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #fff4fc;
+      box-shadow: 0 0 10px #f7bde9;
+      pointer-events: none;
+      animation: spark-out 1.8s ease-out forwards;
+    }
+
+    @keyframes spark-out {
+      0% { transform: translate(0, 0) scale(.3); opacity: 1; }
+      100% { transform: translate(var(--dx), var(--dy)) scale(1.4); opacity: 0; }
+    }
+
     .code {
       position: fixed;
       z-index: 9999;
@@ -90,12 +204,26 @@
       .code { top: 24px; left: 16px; width: 220px; font-size: 9px; line-height: 1.8; }
       .code-title { min-width: 100px; margin-bottom: 8px; font-size: 11px; }
       .number { width: 20px; }
+      #gift-trigger {
+        left: 70%;
+        top: 91%;
+        width: 78px;
+        height: 58px;
+      }
     }
   </style>
 </head>
 <body>
   <canvas id="scene" aria-label="3D pink and silver particle Christmas tree"></canvas>
   <canvas id="ornaments" aria-hidden="true"></canvas>
+  <button id="gift-trigger" type="button" aria-label="打开圣诞礼物" title="打开圣诞礼物"></button>
+  <div id="wishes" role="dialog" aria-modal="true" aria-label="圣诞祝福">
+    <div class="wish-card">
+      <button class="wish-close" type="button" aria-label="关闭祝福">×</button>
+      <div class="wish-eyebrow">Merry Christmas</div>
+      <div class="wish-text">愿星光落在你身上，<br>温柔与好运陪你跨年。</div>
+    </div>
+  </div>
   <div class="code" aria-hidden="true">
     <span class="code-title">noel.js</span>
     <span class="line"><span class="number">1</span>// Christmas Eve</span>
@@ -384,6 +512,64 @@
       }
 
       window.addEventListener("resize", resize, { passive: true });
+      const giftTrigger = document.getElementById("gift-trigger");
+      const wishes = document.getElementById("wishes");
+      const wishText = wishes.querySelector(".wish-text");
+      const wishClose = wishes.querySelector(".wish-close");
+      const messages = [
+        "愿星光落在你身上，<br>温柔与好运陪你跨年。",
+        "圣诞的雪落满世界，<br>愿你的每一天都有暖意。",
+        "愿这份星夜光芒，<br>照亮你明年每一个愿望。",
+        "平安夜要开心，<br>圣诞节要被世界温柔以待。",
+        "愿快乐像礼物一样，<br>一整年都在你身边。",
+        "所有遗憾都慢慢过去，<br>所有期待都悄悄实现。",
+        "愿你被爱包围，<br>被好运追着跑。",
+        "圣诞快乐！<br>新的一岁，万事皆可期待。"
+      ];
+      let wishIndex = 0;
+
+      function updateGiftPosition() {
+        const portrait = innerWidth / innerHeight < 1.12;
+        giftTrigger.style.left = portrait ? "70%" : "57%";
+        giftTrigger.style.top = portrait ? "91%" : "78%";
+      }
+
+      function burstSparks() {
+        const rect = giftTrigger.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        for (let i = 0; i < 70; i++) {
+          const spark = document.createElement("i");
+          const angle = Math.random() * Math.PI * 2;
+          const distance = 70 + Math.random() * 180;
+          spark.className = "spark";
+          spark.style.left = `${cx}px`;
+          spark.style.top = `${cy}px`;
+          spark.style.setProperty("--dx", `${Math.cos(angle) * distance}px`);
+          spark.style.setProperty("--dy", `${Math.sin(angle) * distance - 30}px`);
+          spark.style.animationDelay = `${Math.random() * .18}s`;
+          document.body.appendChild(spark);
+          spark.addEventListener("animationend", () => spark.remove(), { once: true });
+        }
+      }
+
+      giftTrigger.addEventListener("click", () => {
+        burstSparks();
+        wishText.innerHTML = messages[wishIndex];
+        wishIndex = (wishIndex + 1) % messages.length;
+        wishes.classList.add("open");
+        wishClose.focus();
+      });
+
+      wishClose.addEventListener("click", () => wishes.classList.remove("open"));
+      wishes.addEventListener("click", event => {
+        if (event.target === wishes) wishes.classList.remove("open");
+      });
+      window.addEventListener("keydown", event => {
+        if (event.key === "Escape") wishes.classList.remove("open");
+      });
+      window.addEventListener("resize", updateGiftPosition, { passive: true });
+      updateGiftPosition();
       resize();
       requestAnimationFrame(frame);
     })();
