@@ -477,8 +477,8 @@
           const flare = Math.pow(Math.sin(Math.PI * localY), .72);
           const silhouette = Math.pow(1 - normalizedY, .84);
           const angle = radicalInverse(sample, 3) * Math.PI * 2 + random(-.035, .035);
-          const branch = Math.sin(angle * 5 + tier * 1.4) * .025 * silhouette;
-          const radius = .025 + silhouette * (.42 + flare * .14) + branch;
+          const branch = Math.sin(angle * 5 + tier * 1.4) * .028 * silhouette;
+          const radius = .025 + silhouette * (.32 + flare * .24) + branch;
           const radialSample = Math.max(0, Math.min(1, radicalInverse(sample, 5) + random(-.008, .008)));
           const radial = radius * Math.sqrt(radialSample);
           const color = colors[Math.floor(Math.random() * colors.length)];
