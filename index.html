@@ -101,13 +101,13 @@
         radial-gradient(circle at 50% 20%, rgba(255, 230, 248, .14), transparent 38%),
         linear-gradient(145deg, rgba(20, 12, 30, .94), rgba(8, 7, 16, .96));
       box-shadow: 0 24px 80px rgba(0, 0, 0, .55), 0 0 60px rgba(225, 160, 224, .12);
-      backdrop-filter: blur(12px);
-      transform: scale(.72) translateY(25px);
-      transition: transform .65s cubic-bezier(.2, .85, .25, 1);
+      backdrop-filter: blur(8px);
+      transform: translate3d(0, 12px, 0) scale(.98);
+      transition: transform .38s ease-out;
     }
 
     #wishes.open .wish-card {
-      transform: scale(1) translateY(0);
+      transform: translate3d(0, 0, 0) scale(1);
     }
 
     .wish-eyebrow {
@@ -228,6 +228,18 @@
         top: 91%;
         width: 78px;
         height: 58px;
+      }
+      .wish-card {
+        width: min(420px, calc(100vw - 32px));
+        min-height: 210px;
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        box-shadow: 0 16px 42px rgba(0, 0, 0, .48), 0 0 32px rgba(225, 160, 224, .1);
+        transform: translate3d(0, 8px, 0);
+        transition: transform .28s ease-out;
+      }
+      #wishes.open .wish-card {
+        transform: translate3d(0, 0, 0);
       }
     }
   </style>
@@ -703,7 +715,7 @@
         wishIndex = (wishIndex + 1) % messages.length;
         wishes.classList.add("open");
         if (!musicPlaying) startMusic();
-        wishClose.focus();
+        wishClose.focus({ preventScroll: true });
       });
 
       document.addEventListener("pointerdown", () => {
