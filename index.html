@@ -491,6 +491,52 @@
         const portrait = width / height < 1.12;
         const centerX = width * (portrait ? .70 : .57);
         const floorY = height * (portrait ? .91 : .805);
+
+        const treeHeight = height * (portrait ? .58 : .62);
+        const treeRadius = height * (portrait ? .16 : .23);
+        for (let i = 0; i < 20; i++) {
+          const t = .16 + (i / 19) * .72;
+          const level = 1 - t;
+          const ring = treeRadius * level;
+          const angle = i * 2.399 + time * .075;
+          const x = centerX + Math.cos(angle) * ring;
+          const y = floorY - t * treeHeight;
+          const depth = Math.sin(angle);
+          const ballRadius = (portrait ? 3.2 : 4.8) * (0.72 + (depth + 1) * .18);
+          const palette = i % 5;
+          overlay.save();
+          overlay.shadowColor = palette === 1 ? "#ffd88a" : palette === 2 ? "#f4b4d8" : "#e9d7ff";
+          overlay.shadowBlur = 12;
+          overlay.fillStyle = palette === 1 ? "#ffe5a1" : palette === 2 ? "#f2abcD" : palette === 3 ? "#f5efff" : "#ba9bcf";
+          overlay.beginPath();
+          overlay.arc(x, y, ballRadius, 0, Math.PI * 2);
+          overlay.fill();
+          overlay.strokeStyle = "rgba(255, 247, 220, .82)";
+          overlay.lineWidth = 1;
+          overlay.stroke();
+          overlay.restore();
+        }
+
+        const topY = floorY - treeHeight;
+        overlay.save();
+        overlay.translate(centerX, topY);
+        overlay.rotate(time * .08);
+        overlay.shadowColor = "#fff4bd";
+        overlay.shadowBlur = 22;
+        overlay.fillStyle = "#fff1bd";
+        overlay.beginPath();
+        for (let i = 0; i < 10; i++) {
+          const r = i % 2 === 0 ? (portrait ? 9 : 13) : (portrait ? 4 : 6);
+          const a = -Math.PI / 2 + i * Math.PI / 5;
+          const x = Math.cos(a) * r;
+          const y = Math.sin(a) * r;
+          if (i === 0) overlay.moveTo(x, y);
+          else overlay.lineTo(x, y);
+        }
+        overlay.closePath();
+        overlay.fill();
+        overlay.restore();
+
         const glowRadius = Math.min(width, height) * .15;
         const haze = overlay.createRadialGradient(centerX, floorY, 0, centerX, floorY, glowRadius);
         haze.addColorStop(0, "rgba(255, 218, 247, .30)");
@@ -524,7 +570,7 @@
         gl.clear(gl.COLOR_BUFFER_BIT);
         gl.uniform1f(locations.time, time);
         gl.uniform1f(locations.progress, Math.min(1, time / 3.3));
-        gl.uniform1f(locations.rotation, Math.sin(time * .14) * .06 + time * .026);
+        gl.uniform1f(locations.rotation, Math.sin(time * .14) * .06 + time * .045);
         gl.uniform1f(locations.aspect, width / height);
         gl.drawArrays(gl.POINTS, 0, vertices.length / 13);
         drawGift(time);
@@ -650,9 +696,13 @@
         wishText.innerHTML = messages[wishIndex];
         wishIndex = (wishIndex + 1) % messages.length;
         wishes.classList.add("open");
-        startMusic();
+        if (!musicPlaying) startMusic();
         wishClose.focus();
       });
+
+      document.addEventListener("pointerdown", () => {
+        if (!musicPlaying) startMusic();
+      }, { once: true, passive: true });
 
       musicToggle.addEventListener("click", () => {
         if (musicPlaying) stopMusic();
