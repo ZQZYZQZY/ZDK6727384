@@ -297,29 +297,10 @@
         uniform float u_rotation;
         uniform float u_aspect;
         varying vec4 v_color;
-        varying float v_cloud;
 
         void main() {
-          float portrait = 1.0 - smoothstep(0.72, 1.12, u_aspect);
-          float horizontalScale = mix(1.2, 0.5, portrait);
-          float horizontalOffset = mix(0.14, 0.4, portrait);
-          float cloudScale = mix(1.15, 1.0, portrait);
-          float cloudCenterOffset = (0.14 - horizontalOffset) * u_aspect / horizontalScale;
-          float cloudEdge = sqrt(max(0.0, 1.0 - pow(a_origin.x / 1.1, 2.0)));
-          vec3 cloud = vec3(
-            a_origin.x * cloudScale + cloudCenterOffset,
-            0.08 + a_origin.z * 0.15 * cloudEdge,
-            a_origin.y * 0.025
-          );
-          float cloudProgress = smoothstep(0.0, 0.667, u_progress);
-          float treeProgress = smoothstep(0.667, 1.0, u_progress);
-          vec3 point = u_progress < 0.667
-            ? mix(a_origin, cloud, cloudProgress)
-            : mix(cloud, a_target, treeProgress);
-          float cloudGlow = 1.0 - smoothstep(0.06, 0.28, abs(u_progress - 0.667));
-          point.x += sin(u_time * 1.8 + a_phase) * cloudGlow * 0.018;
-          point.y += sin(u_time * 2.4 + a_phase * 1.7) * cloudGlow * 0.008;
-          point.z += cos(u_time * 1.8 + a_phase) * cloudGlow * 0.018;
+          float p = u_progress * u_progress * (3.0 - 2.0 * u_progress);
+          vec3 point = mix(a_origin, a_target, p);
           float c = cos(u_rotation);
           float s = sin(u_rotation);
           float rx = point.x * c - point.z * s;
@@ -327,29 +308,29 @@
           float tilt = 0.18;
           float py = point.y * cos(tilt) - rz * sin(tilt);
           float perspective = 1.0 / (1.0 + rz * 0.17);
+          float portrait = 1.0 - smoothstep(0.72, 1.12, u_aspect);
+          float horizontalScale = mix(1.2, 0.5, portrait);
+          float horizontalOffset = mix(0.14, 0.4, portrait);
           float floorLevel = mix(-0.61, -0.82, portrait);
           float treeHeight = mix(1.16, 0.92, portrait);
           float screenX = (rx * horizontalScale + horizontalOffset * u_aspect) * perspective / u_aspect;
           float screenY = floorLevel + py * treeHeight * perspective;
           gl_Position = vec4(screenX, screenY, 0.0, 1.0);
           float twinkle = 0.74 + 0.26 * sin(u_time * a_speed + a_phase);
-          gl_PointSize = max(1.0, a_size * perspective * (0.86 + twinkle * 0.22 + cloudGlow * 0.9));
-          vec3 color = mix(a_color.rgb, vec3(1.0, 0.4, 0.72), cloudGlow * 0.82);
-          v_color = vec4(color, min(1.0, a_color.a * twinkle * (1.0 + cloudGlow * 0.35)));
-          v_cloud = cloudGlow;
+          gl_PointSize = max(1.0, a_size * perspective * (0.86 + twinkle * 0.22));
+          v_color = vec4(a_color.rgb, a_color.a * twinkle);
         }
       `;
 
       const fragmentSource = `
         precision mediump float;
         varying vec4 v_color;
-        varying float v_cloud;
 
         void main() {
           vec2 centered = gl_PointCoord - vec2(0.5);
           float d = length(centered) * 2.0;
           float core = 1.0 - smoothstep(0.05, 0.9, d);
-          float halo = exp(-d * d * (3.4 - v_cloud * 2.2)) * (0.9 + v_cloud * 0.8);
+          float halo = exp(-d * d * 3.4) * 0.72;
           float alpha = v_color.a * (core + halo);
           if (alpha < 0.015) discard;
           gl_FragColor = vec4(v_color.rgb, alpha);
@@ -394,9 +375,9 @@
       const decorations = [];
       const random = (min, max) => min + Math.random() * (max - min);
       const colors = [
-        [1.0, .76, .91],
-        [1.0, .58, .82],
-        [.94, .76, 1.0],
+        [1.0, .88, .98],
+        [.96, .72, .91],
+        [.84, .76, 1.0],
         [1.0, .96, 1.0]
       ];
 
@@ -411,7 +392,7 @@
 
       function makeParticles() {
         const isPortrait = window.innerWidth / window.innerHeight < 1.12;
-        const treeCount = isPortrait ? 34000 : 90000;
+        const treeCount = isPortrait ? 26000 : 90000;
         const tiers = 9;
         for (let i = 0; i < treeCount; i++) {
           const y = Math.random() * 1.18;
@@ -419,32 +400,32 @@
           const tier = Math.min(tiers - 1, Math.floor(normalizedY * tiers));
           const localY = normalizedY * tiers - tier;
           const flare = Math.pow(Math.sin(Math.PI * localY), .72);
-          const silhouette = Math.pow(1 - normalizedY, .78);
+          const silhouette = Math.pow(1 - normalizedY, .84);
           const angle = random(0, Math.PI * 2);
-          const branch = Math.sin(angle * 7 + tier * 1.7) * .055 * silhouette;
-          const radius = .025 + silhouette * (.3 + flare * .27) + branch;
-          const radial = radius * (.18 + .82 * Math.sqrt(Math.random()));
+          const branch = Math.sin(angle * 7 + tier * 1.7) * .04 * silhouette;
+          const radius = .028 + silhouette * (.32 + flare * .22) + branch;
+          const radial = radius * (.42 + .58 * Math.sqrt(Math.random()));
           const color = colors[Math.floor(Math.random() * colors.length)];
           addParticle(
             [Math.cos(angle) * radial, y, Math.sin(angle) * radial],
             color,
-            random(isPortrait ? 1.0 : 1.5, isPortrait ? 3.0 : 4.5),
-            random(isPortrait ? .48 : .72, isPortrait ? .78 : 1.0),
+            random(isPortrait ? .85 : 1.3, isPortrait ? 2.4 : 3.8),
+            random(isPortrait ? .32 : .68, isPortrait ? .62 : 1.0),
             [random(-1.1, 1.1), random(-.22, 1.7), random(-1.0, 1.0)]
           );
         }
 
-        const garlandCount = isPortrait ? 12000 : 24000;
+        const garlandCount = isPortrait ? 1300 : 2800;
         for (let i = 0; i < garlandCount; i++) {
           const t = i / (garlandCount - 1);
-          const angle = t * Math.PI * 2 * 4.5 + random(-.08, .08);
-          const radius = .035 + Math.pow(1 - t, .84) * .53 + random(-.012, .012);
-          const shimmer = i % 7 === 0;
+          const angle = t * Math.PI * 2 * 3.5;
+          const radius = .035 + Math.pow(1 - t, .84) * .53;
+          const shimmer = i % 9 === 0;
           addParticle(
-            [Math.cos(angle) * radius, t * 1.18 + random(-.014, .014), Math.sin(angle) * radius],
+            [Math.cos(angle) * radius, t * 1.18, Math.sin(angle) * radius],
             shimmer ? colors[3] : colors[1],
-            shimmer ? random(isPortrait ? 2.5 : 4.0, isPortrait ? 4.0 : 7.0) : random(isPortrait ? 1.0 : 1.5, isPortrait ? 2.0 : 3.0),
-            shimmer ? (isPortrait ? .9 : 1.0) : (isPortrait ? .62 : .8),
+            shimmer ? random(isPortrait ? 2.1 : 3.0, isPortrait ? 3.3 : 5.0) : random(isPortrait ? .75 : 1.2, isPortrait ? 1.25 : 2.0),
+            shimmer ? (isPortrait ? .72 : 1.0) : (isPortrait ? .36 : .62),
             [random(-.8, .8), random(.1, 1.5), random(-.8, .8)]
           );
         }
@@ -485,7 +466,7 @@
             target: [Math.cos(angle) * radius, t * 1.18, Math.sin(angle) * radius],
             origin: [random(-1.1, 1.1), random(-.22, 1.7), random(-1, 1)],
             color: ["#ffe4a0", "#f7b7da", "#e7d5ff", "#fff4d1"][i % 4],
-            radius: random(2.2, 3.8)
+            radius: random(3, 5)
           });
         }
       }
@@ -535,43 +516,29 @@
       function drawGift(time) {
         overlay.clearRect(0, 0, width, height);
         const portrait = width / height < 1.12;
-        const aspect = width / height;
-        const blend = Math.max(0, Math.min(1, (aspect - .72) / (1.12 - .72)));
-        const portraitMix = blend * blend * (3 - 2 * blend);
-        const horizontalOffset = .4 + (.14 - .4) * portraitMix;
-        const centerX = width * (.5 + horizontalOffset * .5);
+        const centerX = width * (portrait ? .70 : .57);
         const floorY = height * (portrait ? .91 : .805);
 
-        const progress = Math.min(1, time / 6);
-        const cloudProgress = Math.max(0, Math.min(1, progress / .667));
-        const treeProgress = Math.max(0, Math.min(1, (progress - .667) / .333));
-        const ease = value => value * value * (3 - 2 * value);
+        const progress = Math.min(1, time / 3.3);
+        const gather = progress * progress * (3 - 2 * progress);
         const rotation = Math.sin(time * .14) * .06 + time * .045;
         const cos = Math.cos(rotation);
         const sin = Math.sin(rotation);
         const tilt = .18;
         const cosTilt = Math.cos(tilt);
         const sinTilt = Math.sin(tilt);
+        const aspect = width / height;
+        const blend = Math.max(0, Math.min(1, (aspect - .72) / (1.12 - .72)));
+        const portraitMix = blend * blend * (3 - 2 * blend);
         const horizontalScale = .5 + (1.2 - .5) * portraitMix;
-        const cloudScale = 1.15 + (1.0 - 1.15) * portraitMix;
-        const cloudCenterOffset = (.14 - horizontalOffset) * aspect / horizontalScale;
+        const horizontalOffset = .4 + (.14 - .4) * portraitMix;
         const floorLevel = -.82 + (-.61 + .82) * portraitMix;
         const treeHeightNdc = .92 + (1.16 - .92) * portraitMix;
 
         for (const ornament of decorations) {
-          const cloud = [
-            ornament.origin[0] * cloudScale + cloudCenterOffset,
-            .08 + ornament.origin[2] * .15 * Math.sqrt(Math.max(0, 1 - Math.pow(ornament.origin[0] / 1.1, 2))),
-            ornament.origin[1] * .025
-          ];
-          const firstBlend = ease(cloudProgress);
-          const secondBlend = ease(treeProgress);
-          const from = progress < .667 ? ornament.origin : cloud;
-          const to = progress < .667 ? cloud : ornament.target;
-          const blendAmount = progress < .667 ? firstBlend : secondBlend;
-          const x = from[0] + (to[0] - from[0]) * blendAmount;
-          const y = from[1] + (to[1] - from[1]) * blendAmount;
-          const z = from[2] + (to[2] - from[2]) * blendAmount;
+          const x = ornament.origin[0] + (ornament.target[0] - ornament.origin[0]) * gather;
+          const y = ornament.origin[1] + (ornament.target[1] - ornament.origin[1]) * gather;
+          const z = ornament.origin[2] + (ornament.target[2] - ornament.origin[2]) * gather;
           const rx = x * cos - z * sin;
           const rz = x * sin + z * cos;
           const py = y * cosTilt - rz * sinTilt;
@@ -580,10 +547,10 @@
           const screenY = floorLevel + py * treeHeightNdc * perspective;
           const px = (screenX + 1) * width / 2;
           const pyScreen = (1 - screenY) * height / 2;
-          const size = ornament.radius * perspective * (.5 + ease(treeProgress) * .5);
+          const size = ornament.radius * perspective;
 
           overlay.save();
-          overlay.globalAlpha = .12 + ease(treeProgress) * .88;
+          overlay.globalAlpha = .35 + gather * .65;
           overlay.shadowColor = ornament.color;
           overlay.shadowBlur = 12;
           const shine = overlay.createRadialGradient(
@@ -608,19 +575,20 @@
 
         const topY = floorY - treeHeight;
         overlay.save();
-        overlay.globalAlpha = ease(treeProgress);
         overlay.translate(centerX, topY);
         overlay.rotate(time * .08);
-        const heartSize = portrait ? 15 : 22;
-        overlay.shadowColor = "#ffb8e3";
-        overlay.shadowBlur = 28;
-        overlay.fillStyle = "#ffd1ed";
+        overlay.shadowColor = "#fff4bd";
+        overlay.shadowBlur = 22;
+        overlay.fillStyle = "#fff1bd";
         overlay.beginPath();
-        overlay.moveTo(0, heartSize * .78);
-        overlay.bezierCurveTo(-heartSize * .42, heartSize * .38, -heartSize * 1.08, -heartSize * .02, -heartSize * .72, -heartSize * .58);
-        overlay.bezierCurveTo(-heartSize * .48, -heartSize * .96, -heartSize * .08, -heartSize * .82, 0, -heartSize * .48);
-        overlay.bezierCurveTo(heartSize * .08, -heartSize * .82, heartSize * .48, -heartSize * .96, heartSize * .72, -heartSize * .58);
-        overlay.bezierCurveTo(heartSize * 1.08, -heartSize * .02, heartSize * .42, heartSize * .38, 0, heartSize * .78);
+        for (let i = 0; i < 10; i++) {
+          const r = i % 2 === 0 ? (portrait ? 9 : 13) : (portrait ? 4 : 6);
+          const a = -Math.PI / 2 + i * Math.PI / 5;
+          const x = Math.cos(a) * r;
+          const y = Math.sin(a) * r;
+          if (i === 0) overlay.moveTo(x, y);
+          else overlay.lineTo(x, y);
+        }
         overlay.closePath();
         overlay.fill();
         overlay.restore();
@@ -657,7 +625,7 @@
         const time = (now - started) / 1000;
         gl.clear(gl.COLOR_BUFFER_BIT);
         gl.uniform1f(locations.time, time);
-        gl.uniform1f(locations.progress, Math.min(1, time / 6));
+        gl.uniform1f(locations.progress, Math.min(1, time / 3.3));
         gl.uniform1f(locations.rotation, Math.sin(time * .14) * .06 + time * .045);
         gl.uniform1f(locations.aspect, width / height);
         gl.drawArrays(gl.POINTS, 0, vertices.length / 13);
